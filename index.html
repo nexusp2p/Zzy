@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AirtimeFlow | Instant Cloud Exchange</title>
+    <style>
+        :root { --p: #2563eb; --s: #10b981; --bg: #f8fafc; --dark: #1e293b; }
+        body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); margin: 0; padding: 15px; color: var(--dark); }
+        .card { max-width: 450px; margin: auto; background: white; border-radius: 24px; box-shadow: 0 15px 35px rgba(0,0,0,0.05); overflow: hidden; }
+        .header { background: var(--p); color: white; padding: 35px 20px; text-align: center; user-select: none; }
+        .content { padding: 25px; }
+        input, select, button { width: 100%; padding: 14px; margin: 8px 0; border-radius: 12px; border: 1px solid #e2e8f0; font-size: 16px; box-sizing: border-box; }
+        button { background: var(--p); color: white; border: none; font-weight: bold; cursor: pointer; }
+        .info-box { background: #eff6ff; padding: 12px; border-radius: 12px; font-size: 13px; color: var(--p); text-align: center; font-weight: 600; margin-bottom: 15px; }
+        .hidden { display: none; }
+        .admin-item { background: #f8fafc; padding: 15px; border-radius: 12px; margin-bottom: 10px; border: 1px solid #e2e8f0; font-size: 13px; }
+        .payout-btn { background: var(--s); font-size: 12px; padding: 10px; margin-top: 10px; }
+        .wa-btn { background: #25d366; color: white; text-decoration: none; display: flex; align-items: center; justify-content: center; padding: 12px; border-radius: 12px; font-weight: bold; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <div class="header" id="header" onclick="checkSecret()">
+        <h2 style="margin:0">AirtimeFlow</h2>
+        <p style="font-size:11px; opacity:0.8; margin-top:4px;">24/7 Cloud Monitoring Active</p>
+    </div>
+
+    <div class="content">
+        <div id="userUI">
+            <div class="info-box" id="rateText">Syncing Online Rates...</div>
+            <form id="airForm">
+                <input type="text" name="fullName" placeholder="Account Holder Name" required>
+                <input type="number" id="amt" name="amount" placeholder="Amount (₦)" required>
+                <div id="calc" style="text-align:center; font-weight:bold; color:var(--s); margin:5px 0;">You get: ₦0.00</div>
+                <select name="network" id="net" required>
+                    <option value="MTN">MTN</option>
+                    <option value="AIRTEL">Airtel</option>
+                    <option value="GLO">Glo</option>
+                </select>
+                <input type="tel" name="phoneNumber" placeholder="Your Phone Number" required>
+                <select id="bank" required>
+                    <option value="058">GTBank</option>
+                    <option value="999992">OPay</option>
+                    <option value="999991">Palmpay</option>
+                    <option value="50211">Kuda Bank</option>
+                </select>
+                <input type="number" id="acc" placeholder="Account Number" required>
+                <button type="submit" id="subBtn">Convert Now</button>
+            </form>
+
+            <div style="margin-top:30px; border-top:1px solid #f1f5f9; padding-top:20px; text-align:center;">
+                <p style="font-size:12px; color:#64748b;">Check Payout Status</p>
+                <input type="text" id="trackId" placeholder="Transaction ID (TXN...)" style="height:40px; font-size:13px;">
+                <button onclick="track()" style="background:#64748b; height:40px; padding:0 20px; width:auto; font-size:12px;">Track</button>
+                <div id="trackOut" style="margin-top:10px; font-size:13px; font-weight:600;"></div>
+                <a id="wa" class="wa-btn hidden" target="_blank">💬 WhatsApp Support</a>
+            </div>
+        </div>
+
+        <div id="adminLogin" class="hidden">
+            <h3 style="text-align:center">Admin Security</h3>
+            <input type="password" id="pass" placeholder="Master Password">
+            <button onclick="login()">Login to Cloud</button>
+        </div>
+
+        <div id="adminUI" class="hidden">
+            <div id="stats" style="margin-bottom:15px; font-weight:bold;">Real-time Logs:</div>
+            <div id="adminLogs"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwtdv55R_bmAZAvX1jcCJ-0ys2pMcbyVB94WQ89Mi97S4PWLE-4fu255ltYg7xq-6Ya/exec";
+    let CONFIG = {}; let clicks = 0;
+
+    // Load Config
+    fetch(SCRIPT_URL).then(r => r.json()).then(d => {
+        CONFIG = d;
+        document.getElementById('rateText').innerText = `Rate: ${d.rate*100}% | Status: Online`;
+    });
+
+    function checkSecret() {
+        clicks++;
+        if(clicks === 5) {
+            document.getElementById('userUI').classList.add('hidden');
+            document.getElementById('adminLogin').classList.remove('hidden');
+        }
+        setTimeout(() => clicks = 0, 3000);
+    }
+
+    document.getElementById('amt').oninput = e => {
+        document.getElementById('calc').innerText = `You get: ₦${(e.target.value * (CONFIG.rate || 0.8)).toLocaleString()}`;
+    };
+
+    document.getElementById('airForm').onsubmit = function(e) {
+        e.preventDefault();
+        const fd = new FormData(this);
+        fd.append("bankLabel", document.getElementById('bank').value + "," + document.getElementById('acc').value);
+        document.getElementById('subBtn').innerText = "Processing...";
+        fetch(SCRIPT_URL, { method: 'POST', body: fd }).then(r => r.json()).then(d => {
+            alert("Sent! Your ID: " + d.id);
+            showWA(d.id);
+            location.reload();
+        });
+    };
+
+    function track() {
+        const id = document.getElementById('trackId').value;
+        fetch(`${SCRIPT_URL}?action=track&txnId=${id}`).then(r => r.json()).then(res => {
+            if(res.found) {
+                document.getElementById('trackOut').innerHTML = `Status: <span style="color:var(--p)">${res.status}</span><br>Amount: ₦${res.payout}`;
+                showWA(id);
+            } else { alert("Transaction ID not found."); }
+        });
+    }
+
+    function showWA(id) {
+        const btn = document.getElementById('wa');
+        btn.href = `https://wa.me/${CONFIG.adminPhone}?text=Hello, help with ID: ${id}`;
+        btn.classList.remove('hidden');
+    }
+
+    function login() {
+        const p = document.getElementById('pass').value;
+        fetch(SCRIPT_URL + "?id=" + p).then(r => r.json()).then(res => {
+            if(res.type === "admin") {
+                document.getElementById('adminLogin').classList.add('hidden');
+                document.getElementById('adminUI').classList.remove('hidden');
+                document.getElementById('adminLogs').innerHTML = res.data.slice(1).reverse().map(row => `
+                    <div class="admin-item">
+                        <b>${row[1]}</b> | ₦${row[5]} | <span style="color:var(--p)">${row[8]}</span><br>
+                        ${row[7]}<br>
+                        <button class="payout-btn" onclick="payout('${row[1]}','${row[6]}','${row[7]}','${p}')">Confirm & Pay Bank</button>
+                    </div>
+                `).join('');
+            }
+        });
+    }
+
+    function payout(id, amt, bank, pass) {
+        if(!confirm("Send ₦"+amt+" to this customer?")) return;
+        const [bc, acc] = bank.split(",");
+        const fd = new FormData();
+        fd.append("action", "payoutNow"); fd.append("id", id); fd.append("amount", amt);
+        fd.append("bankCode", bc.trim()); fd.append("accNum", acc.trim()); fd.append("password", pass);
+        fetch(SCRIPT_URL, { method: 'POST', body: fd }).then(r => r.text()).then(res => { alert(res); login(); });
+    }
+</script>
+</body>
+</html>
